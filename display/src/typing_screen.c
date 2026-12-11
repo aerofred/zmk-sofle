@@ -3,8 +3,8 @@
  *
  * Affiché en portrait (68 x 160), de haut en bas :
  *   - batterie de la moitié droite + icône de liaison avec la moitié gauche
- *   - Verr. Maj dessiné comme une touche vue de dessus : relâchée « abc »,
- *     enfoncée et en négatif « ABC » quand actif
+ *   - Verr. Maj : flèche de Maj + cadenas, en contour et ouvert quand
+ *     inactif, pleins et fermé quand actif
  *   - les couches en pile de feuilles en perspective : celles du dessus
  *     s'écartent pour découvrir la couche active et son nom (animé)
  *
@@ -96,94 +96,62 @@ struct typing_screen {
 
 static struct typing_screen screen_widget;
 
-/* ---- Dessin : Verr. Maj en touche de clavier vue de dessus ------------- */
-
-/* Le point (px, py) est-il dans le rectangle arrondi (x, y, w, h, r) ? */
-static bool in_rounded_rect(int px, int py, int x, int y, int w, int h, int r) {
-    if (px < x || px >= x + w || py < y || py >= y + h) {
-        return false;
-    }
-    const int cx = CLAMP(px, x + r, x + w - 1 - r);
-    const int cy = CLAMP(py, y + r, y + h - 1 - r);
-    const int dx = px - cx;
-    const int dy = py - cy;
-    return dx * dx + dy * dy <= r * r;
-}
+/* ---- Dessin : Verr. Maj = flèche de Maj + cadenas ---------------------- */
 
 /*
- * Touche vue de dessus, légèrement de face : le socle (contour extérieur), les
- * flancs tramés (plus sombre devant) et le dessus de la touche.
- * Relâchée : dessus remonté vers l'arrière, flanc avant haut, « abc ».
- * Enfoncée (Verr. Maj actif) : dessus abaissé, plein, « ABC » en négatif.
+ * Inactif : flèche en contour et cadenas ouvert (anse levée, corps en contour).
+ * Actif : flèche pleine et cadenas fermé (corps plein, serrure en négatif).
  */
-static void draw_caps_key(lv_obj_t *canvas, lv_color_t *cbuf, bool pressed) {
-    // Socle
-    const int ox = 2, oy = 19, ow = 64, oh = 48, orad = 7;
-    // Dessus de la touche
-    const int ix = pressed ? 7 : 8;
-    const int iy = pressed ? 24 : 21;
-    const int iw = pressed ? 54 : 52;
-    const int ih = pressed ? 37 : 35;
-    const int irad = 5;
+static void draw_caps_lock(lv_obj_t *canvas, bool locked) {
+    lv_draw_rect_dsc_t rect_bg_dsc;
+    init_rect_dsc(&rect_bg_dsc, LVGL_BACKGROUND);
+    lv_draw_rect_dsc_t rect_fg_dsc;
+    init_rect_dsc(&rect_fg_dsc, LVGL_FOREGROUND);
 
-    lv_draw_rect_dsc_t base_dsc;
-    init_rect_dsc(&base_dsc, LVGL_BACKGROUND);
-    base_dsc.radius = orad;
-    base_dsc.border_color = LVGL_FOREGROUND;
-    base_dsc.border_width = 1;
-    lv_canvas_draw_rect(canvas, ox, oy, ow, oh, &base_dsc);
-
-    // Flancs tramés : 50 % devant, 25 % sur les côtés, rien à l'arrière
-    for (int py = oy + 1; py < oy + oh - 1; py++) {
-        for (int px = ox + 1; px < ox + ow - 1; px++) {
-            if (!in_rounded_rect(px, py, ox + 1, oy + 1, ow - 2, oh - 2, orad - 1) ||
-                in_rounded_rect(px, py, ix - 1, iy - 1, iw + 2, ih + 2, irad + 1)) {
-                continue;
-            }
-            bool dot;
-            if (py >= iy + ih) {
-                dot = ((px + py) & 1) == 0;
-            } else if (px < ix || px >= ix + iw) {
-                dot = (px & 1) == 0 && (py & 1) == 0;
-            } else {
-                dot = false;
-            }
-            if (dot) {
-                cbuf[py * CANVAS_SIZE + px] = LVGL_FOREGROUND;
-            }
-        }
-    }
-
-    // Arêtes reliant les coins du socle à ceux du dessus
-    lv_draw_line_dsc_t line_dsc;
-    lv_draw_line_dsc_init(&line_dsc);
-    line_dsc.color = LVGL_FOREGROUND;
-    line_dsc.width = 1;
-    const lv_point_t edges[4][2] = {
-        {{ox + 2, oy + 2}, {ix + 1, iy + 1}},
-        {{ox + ow - 3, oy + 2}, {ix + iw - 2, iy + 1}},
-        {{ox + 2, oy + oh - 3}, {ix + 1, iy + ih - 2}},
-        {{ox + ow - 3, oy + oh - 3}, {ix + iw - 2, iy + ih - 2}},
+    // Flèche de Maj
+    static const lv_point_t arrow[] = {
+        {17, 22}, {32, 39}, {24, 39}, {24, 62}, {10, 62}, {10, 39}, {2, 39}, {17, 22},
     };
-    for (int i = 0; i < 4; i++) {
-        lv_canvas_draw_line(canvas, edges[i], 2, &line_dsc);
+    if (locked) {
+        lv_canvas_draw_polygon(canvas, arrow, ARRAY_SIZE(arrow) - 1, &rect_fg_dsc);
+    } else {
+        lv_draw_line_dsc_t line_dsc;
+        lv_draw_line_dsc_init(&line_dsc);
+        line_dsc.color = LVGL_FOREGROUND;
+        line_dsc.width = 2;
+        line_dsc.round_start = 1;
+        line_dsc.round_end = 1;
+        lv_canvas_draw_line(canvas, arrow, ARRAY_SIZE(arrow), &line_dsc);
     }
 
-    // Dessus de la touche
-    lv_draw_rect_dsc_t top_dsc;
-    init_rect_dsc(&top_dsc, pressed ? LVGL_FOREGROUND : LVGL_BACKGROUND);
-    top_dsc.radius = irad;
-    top_dsc.border_color = LVGL_FOREGROUND;
-    top_dsc.border_width = 1;
-    lv_canvas_draw_rect(canvas, ix, iy, iw, ih, &top_dsc);
+    // Cadenas : anse (demi-cercle + montants) puis corps
+    const int cx = 51, r = 9, sw = 3;
+    const int bx = 38, by = 41, bw = 27, bh = 22;
+    const int ay = locked ? 33 : 26; // centre de l'anse, levée si ouvert
 
-    const char *text = pressed ? "ABC" : "abc";
-    lv_draw_label_dsc_t caps_dsc;
-    init_label_dsc(&caps_dsc, pressed ? LVGL_BACKGROUND : LVGL_FOREGROUND,
-                   &lv_font_montserrat_22, LV_TEXT_ALIGN_CENTER);
-    lv_point_t size;
-    lv_txt_get_size(&size, text, caps_dsc.font, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
-    lv_canvas_draw_text(canvas, ix, iy + (ih - size.y) / 2, iw, &caps_dsc, text);
+    lv_draw_arc_dsc_t arc_dsc;
+    lv_draw_arc_dsc_init(&arc_dsc);
+    arc_dsc.color = LVGL_FOREGROUND;
+    arc_dsc.width = sw;
+    lv_canvas_draw_arc(canvas, cx, ay, r, 180, 360, &arc_dsc);
+    lv_canvas_draw_rect(canvas, cx - r, ay, sw, by - ay + 1, &rect_fg_dsc);
+    // Montant droit : rentre dans le corps si fermé, s'arrête au-dessus sinon
+    lv_canvas_draw_rect(canvas, cx + r - sw + 1, ay, sw, locked ? by - ay + 1 : 5, &rect_fg_dsc);
+
+    lv_draw_rect_dsc_t body_dsc;
+    init_rect_dsc(&body_dsc, locked ? LVGL_FOREGROUND : LVGL_BACKGROUND);
+    body_dsc.radius = 3;
+    body_dsc.border_color = LVGL_FOREGROUND;
+    body_dsc.border_width = 2;
+    lv_canvas_draw_rect(canvas, bx, by, bw, bh, &body_dsc);
+
+    // Trou de serrure : rond + fente
+    lv_draw_rect_dsc_t hole_dsc;
+    init_rect_dsc(&hole_dsc, locked ? LVGL_BACKGROUND : LVGL_FOREGROUND);
+    hole_dsc.radius = LV_RADIUS_CIRCLE;
+    lv_canvas_draw_rect(canvas, cx - 3, by + 6, 7, 7, &hole_dsc);
+    hole_dsc.radius = 0;
+    lv_canvas_draw_rect(canvas, cx - 1, by + 10, 3, 7, &hole_dsc);
 }
 
 static void draw_top(struct typing_screen *widget) {
@@ -204,7 +172,7 @@ static void draw_top(struct typing_screen *widget) {
     lv_canvas_draw_text(canvas, 0, 0, CANVAS_SIZE, &status_dsc,
                         state->connected ? LV_SYMBOL_WIFI : LV_SYMBOL_CLOSE);
 
-    draw_caps_key(canvas, widget->cbuf_top, state->caps_lock);
+    draw_caps_lock(canvas, state->caps_lock);
 
     rotate_canvas(canvas, widget->cbuf_top);
 }
