@@ -20,6 +20,9 @@
 
 /* Fait pivoter un canvas de 90° pour un affichage en portrait. */
 void rotate_canvas(lv_obj_t *canvas, lv_color_t cbuf[]);
+/* Icône de batterie du nice!view d'origine (33 x 14 px) ; draw_battery la place en (0, 0). */
+void draw_battery_at(lv_obj_t *canvas, lv_coord_t x, lv_coord_t y, uint8_t level,
+                     bool charging);
 void draw_battery(lv_obj_t *canvas, uint8_t level, bool charging);
 void init_label_dsc(lv_draw_label_dsc_t *label_dsc, lv_color_t color, const lv_font_t *font,
                     lv_text_align_t align);

@@ -3,7 +3,7 @@
  *
  * Affiché en portrait (68 x 160), de haut en bas :
  *   - sortie active (USB ou profil Bluetooth) + état de la connexion
- *   - batterie des deux moitiés (G / D) en pourcentage, avec jauge
+ *   - batterie des deux moitiés côte à côte (icône d'origine + pourcentage)
  *   - profils Bluetooth 1 à 5 (même dessin que l'écran d'origine),
  *     centrés dans le bas de l'écran
  *
@@ -66,40 +66,51 @@ static struct system_screen screen_widget;
 
 /* ---- Dessin ------------------------------------------------------------ */
 
-#define BATTERY_BAR_HEIGHT 7
+/*
+ * Batteries : l'icône du nice!view d'origine pour chaque moitié, côte à côte
+ * (gauche = moitié gauche, droite = moitié droite), avec le pourcentage dessous.
+ */
+#define BATTERY_COLUMN_WIDTH (CANVAS_SIZE / 2)
+#define BATTERY_ICON_WIDTH 33
+#define BATTERY_ICON_Y 24
+#define BATTERY_TEXT_Y 42
 
-/* Une ligne de batterie : « G 87% » puis une jauge sous le texte. */
-static void draw_battery_line(lv_obj_t *canvas, int y, int bar_y, const char *side,
-                              uint8_t level, bool charging) {
-    lv_draw_label_dsc_t left_dsc;
-    init_label_dsc(&left_dsc, LVGL_FOREGROUND, &lv_font_montserrat_16, LV_TEXT_ALIGN_LEFT);
-    lv_draw_label_dsc_t right_dsc;
-    init_label_dsc(&right_dsc, LVGL_FOREGROUND, &lv_font_montserrat_16, LV_TEXT_ALIGN_RIGHT);
-    lv_draw_rect_dsc_t rect_bg_dsc;
-    init_rect_dsc(&rect_bg_dsc, LVGL_BACKGROUND);
-    lv_draw_rect_dsc_t rect_fg_dsc;
-    init_rect_dsc(&rect_fg_dsc, LVGL_FOREGROUND);
+/* Plus grande police où « 100% » tient dans une colonne. */
+static const lv_font_t *battery_font(void) {
+    static const lv_font_t *font;
+    if (font == NULL) {
+        static const lv_font_t *const candidates[] = {
+            &lv_font_montserrat_16,
+            &lv_font_montserrat_14,
+        };
+        font = &lv_font_montserrat_12;
+        for (size_t i = 0; i < ARRAY_SIZE(candidates); i++) {
+            lv_point_t size;
+            lv_txt_get_size(&size, "100%", candidates[i], 0, 0, LV_COORD_MAX,
+                            LV_TEXT_FLAG_NONE);
+            if (size.x <= BATTERY_COLUMN_WIDTH) {
+                font = candidates[i];
+                break;
+            }
+        }
+    }
+    return font;
+}
 
-    char label[8];
-    snprintf(label, sizeof(label), "%s%s", side, charging ? LV_SYMBOL_CHARGE : "");
-    lv_canvas_draw_text(canvas, 1, y, CANVAS_SIZE - 2, &left_dsc, label);
+static void draw_battery_column(lv_obj_t *canvas, int column, uint8_t level, bool charging) {
+    const lv_coord_t col_x = column * BATTERY_COLUMN_WIDTH;
+    const lv_coord_t icon_x = col_x + (BATTERY_COLUMN_WIDTH - BATTERY_ICON_WIDTH + 1) / 2;
+    draw_battery_at(canvas, icon_x, BATTERY_ICON_Y, level, charging);
 
+    lv_draw_label_dsc_t label_dsc;
+    init_label_dsc(&label_dsc, LVGL_FOREGROUND, battery_font(), LV_TEXT_ALIGN_CENTER);
     char percent[6];
     if (level > 0) {
         snprintf(percent, sizeof(percent), "%u%%", level);
     } else {
         strcpy(percent, "--");
     }
-    lv_canvas_draw_text(canvas, 0, y, CANVAS_SIZE - 1, &right_dsc, percent);
-
-    // Jauge : contour de 1 px, remplissage proportionnel à l'intérieur
-    const int inner_h = BATTERY_BAR_HEIGHT - 2;
-    lv_canvas_draw_rect(canvas, 0, bar_y, CANVAS_SIZE, BATTERY_BAR_HEIGHT, &rect_fg_dsc);
-    lv_canvas_draw_rect(canvas, 1, bar_y + 1, CANVAS_SIZE - 2, inner_h, &rect_bg_dsc);
-    const int fill = (CANVAS_SIZE - 2) * MIN(level, 100) / 100;
-    if (fill > 0) {
-        lv_canvas_draw_rect(canvas, 1, bar_y + 1, fill, inner_h, &rect_fg_dsc);
-    }
+    lv_canvas_draw_text(canvas, col_x, BATTERY_TEXT_Y, BATTERY_COLUMN_WIDTH, &label_dsc, percent);
 }
 
 static void draw_top(struct system_screen *widget) {
@@ -141,9 +152,9 @@ static void draw_top(struct system_screen *widget) {
     // Séparateur
     lv_canvas_draw_rect(canvas, 0, 17, CANVAS_SIZE, 1, &rect_fg_dsc);
 
-    // Batteries des deux moitiés (texte, puis jauge de 7 px ; le canvas fait 68 px)
-    draw_battery_line(canvas, 19, 36, "G", state->battery_left, state->charging_left);
-    draw_battery_line(canvas, 43, 60, "D", state->battery_right, false);
+    // Batteries des deux moitiés
+    draw_battery_column(canvas, 0, state->battery_left, state->charging_left);
+    draw_battery_column(canvas, 1, state->battery_right, false);
 
     rotate_canvas(canvas, widget->cbuf_top);
 }
