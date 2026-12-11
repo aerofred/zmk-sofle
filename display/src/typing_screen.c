@@ -216,7 +216,7 @@ static void draw_top(struct typing_screen *widget) {
  * 24 lignes visibles du canvas du bas. On la dessine sur un canvas caché, puis
  * on la recopie dans les deux.
  *
- * Une feuille par couche, la couche 0 en bas de la pile. Chaque feuille est un
+ * Une feuille par couche, la couche 0 en haut de la pile. Chaque feuille est un
  * trapèze (le bord arrière plus étroit que le bord avant) avec une tranche
  * noire. Les feuilles au-dessus de la couche active sont soulevées pour
  * découvrir sa face, où est écrit son nom ; au changement de couche, la pile
@@ -280,8 +280,12 @@ static void sheets_rest_layout(uint8_t active, int16_t ys[]) {
     const int lift = SHEET_SPAN + 2 - gap;
     const int total = (count >= 2) ? (count - 2) * gap + 2 * SHEET_SPAN + 2 : SHEET_SPAN;
     const int y0 = MIN((SCENE_HEIGHT - total) / 2 + total, SCENE_HEIGHT) - SHEET_SPAN;
+    // La couche 0 est en haut de la pile : la feuille i est à la place count - 1 - i
+    // en partant du bas.
+    const int active_slot = count - 1 - active;
     for (int i = 0; i < count; i++) {
-        ys[i] = y0 - i * gap - ((i > active) ? lift : 0);
+        const int slot = count - 1 - i;
+        ys[i] = y0 - slot * gap - ((slot > active_slot) ? lift : 0);
     }
 }
 
@@ -336,8 +340,9 @@ static void draw_layers(struct typing_screen *widget) {
         init_label_dsc(&label_dsc, LVGL_FOREGROUND, name_font(name), LV_TEXT_ALIGN_CENTER);
         lv_canvas_draw_text(canvas, 0, SCENE_HEIGHT / 2 - 10, CANVAS_SIZE, &label_dsc, name);
     } else {
-        // De bas en haut : chaque feuille recouvre l'arrière de celle du dessous.
-        for (int i = 0; i < (int)LAYER_COUNT; i++) {
+        // De bas en haut (dernière couche d'abord) : chaque feuille recouvre
+        // l'arrière de celle du dessous.
+        for (int i = (int)LAYER_COUNT - 1; i >= 0; i--) {
             const int y = widget->y_from[i] +
                           (widget->y_to[i] - widget->y_from[i]) * widget->progress / ANIM_RANGE;
             const bool named =
