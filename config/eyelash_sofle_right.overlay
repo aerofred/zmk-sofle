@@ -1,0 +1,16 @@
+/*
+ * Moitié droite uniquement.
+ *
+ * Behavior qui reçoit la couche active envoyée par la moitié gauche,
+ * pour l'écran « frappe » (voir display/src/behavior_sofle_status.c).
+ * Le nom du nœud doit rester « sfl_stat » (8 caractères max).
+ */
+
+/ {
+    behaviors {
+        sfl_stat: sfl_stat {
+            compatible = "zmk,behavior-sofle-status";
+            #binding-cells = <2>;
+        };
+    };
+};
