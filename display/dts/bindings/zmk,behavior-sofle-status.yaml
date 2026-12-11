@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: MIT
+
+description: |
+  Reçoit l'état envoyé par la moitié gauche (couche active...) pour l'écran
+  de la moitié droite. N'est pas destiné à être placé dans la keymap.
+
+compatible: "zmk,behavior-sofle-status"
+
+include: two_param.yaml

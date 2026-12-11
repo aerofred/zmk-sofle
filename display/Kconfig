@@ -1,11 +1,23 @@
-# Écrans nice!view personnalisés pour l'Eyelash Sofle.
+# Écrans nice!view personnalisés pour l'Eyelash Sofle (voir display/src/).
 #
-# Moitié droite (périphérique) : écran « frappe »
-#   - batterie + état de la liaison avec la moitié gauche
-#   - indicateur Verr. Maj (ABC / abc), relayé par la moitié gauche
+# Moitié gauche (central)      : écran « système » (sortie, batteries, profils BT, WPM)
+# Moitié droite (périphérique) : écran « frappe » (Verr. Maj, couche active)
 #
-# Pour l'activer sur une moitié, il faut désactiver le widget d'origine
-# (CONFIG_NICE_VIEW_WIDGET_STATUS=n), voir config/eyelash_sofle_right.conf.
+# Chaque écran remplace le widget nice!view d'origine, qu'il faut désactiver
+# (CONFIG_NICE_VIEW_WIDGET_STATUS=n, dans config/eyelash_sofle.conf).
+
+config SOFLE_SCREEN_SYSTEM
+    bool "Sofle : écran « système » sur la moitié gauche"
+    default y
+    depends on SHIELD_NICE_VIEW && ZMK_DISPLAY && ZMK_DISPLAY_STATUS_SCREEN_CUSTOM
+    depends on ZMK_SPLIT_ROLE_CENTRAL
+    depends on !NICE_VIEW_WIDGET_STATUS
+    select LV_FONT_MONTSERRAT_14
+    select LV_FONT_MONTSERRAT_16
+    select LV_FONT_MONTSERRAT_18
+    select LV_USE_IMG
+    select LV_USE_CANVAS
+    select ZMK_WPM
 
 config SOFLE_SCREEN_TYPING
     bool "Sofle : écran « frappe » sur la moitié droite"
@@ -13,7 +25,15 @@ config SOFLE_SCREEN_TYPING
     depends on SHIELD_NICE_VIEW && ZMK_DISPLAY && ZMK_DISPLAY_STATUS_SCREEN_CUSTOM
     depends on ZMK_SPLIT && !ZMK_SPLIT_ROLE_CENTRAL
     depends on !NICE_VIEW_WIDGET_STATUS
+    select LV_FONT_MONTSERRAT_14
     select LV_FONT_MONTSERRAT_16
+    select LV_FONT_MONTSERRAT_18
     select LV_FONT_MONTSERRAT_22
+    select LV_FONT_MONTSERRAT_28
     select LV_USE_IMG
     select LV_USE_CANVAS
+
+config SOFLE_STATUS_RELAY
+    bool "Sofle : la moitié gauche envoie la couche active à la moitié droite"
+    default y
+    depends on ZMK_SPLIT_ROLE_CENTRAL && ZMK_SPLIT_BLE
