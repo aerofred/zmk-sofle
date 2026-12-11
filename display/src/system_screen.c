@@ -122,7 +122,7 @@ static void draw_top(struct system_screen *widget) {
     lv_canvas_draw_rect(canvas, 0, 0, CANVAS_SIZE, CANVAS_SIZE, &rect_bg_dsc);
 
     // Ligne du haut : sortie active (texte) + état (symbole)
-    char output_text[8] = {};
+    char output_text[16] = {};
     const char *output_symbol = "";
     switch (state->selected_endpoint.transport) {
     case ZMK_TRANSPORT_USB:
