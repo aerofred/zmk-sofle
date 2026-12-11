@@ -1,0 +1,19 @@
+# Écrans nice!view personnalisés pour l'Eyelash Sofle.
+#
+# Moitié droite (périphérique) : écran « frappe »
+#   - batterie + état de la liaison avec la moitié gauche
+#   - indicateur Verr. Maj (ABC / abc), relayé par la moitié gauche
+#
+# Pour l'activer sur une moitié, il faut désactiver le widget d'origine
+# (CONFIG_NICE_VIEW_WIDGET_STATUS=n), voir config/eyelash_sofle_right.conf.
+
+config SOFLE_SCREEN_TYPING
+    bool "Sofle : écran « frappe » sur la moitié droite"
+    default y
+    depends on SHIELD_NICE_VIEW && ZMK_DISPLAY && ZMK_DISPLAY_STATUS_SCREEN_CUSTOM
+    depends on ZMK_SPLIT && !ZMK_SPLIT_ROLE_CENTRAL
+    depends on !NICE_VIEW_WIDGET_STATUS
+    select LV_FONT_MONTSERRAT_16
+    select LV_FONT_MONTSERRAT_22
+    select LV_USE_IMG
+    select LV_USE_CANVAS

@@ -1,3 +1,6 @@
+name: zmk-sofle
 build:
+  cmake: display
+  kconfig: display/Kconfig
   settings:
      board_root: .

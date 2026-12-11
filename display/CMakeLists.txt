@@ -1,0 +1,10 @@
+if(CONFIG_SOFLE_SCREEN_TYPING)
+  zephyr_library_named(sofle_display)
+  zephyr_library_include_directories(${APPLICATION_SOURCE_DIR}/include)
+  zephyr_library_sources(
+    src/util.c
+    src/bolt.c
+    src/art.c
+    src/typing_screen.c
+  )
+endif()
