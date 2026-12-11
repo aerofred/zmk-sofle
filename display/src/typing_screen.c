@@ -110,10 +110,13 @@ static void draw_caps_lock(lv_obj_t *canvas, bool locked) {
 
     // Flèche de Maj
     static const lv_point_t arrow[] = {
-        {17, 22}, {32, 39}, {24, 39}, {24, 62}, {10, 62}, {10, 39}, {2, 39}, {17, 22},
+        {17, 30}, {31, 45}, {24, 45}, {24, 65}, {10, 65}, {10, 45}, {3, 45}, {17, 30},
     };
     if (locked) {
-        lv_canvas_draw_polygon(canvas, arrow, ARRAY_SIZE(arrow) - 1, &rect_fg_dsc);
+        // LVGL 8 ne remplit que les polygones convexes : tête et tige séparément.
+        static const lv_point_t head[] = {{17, 30}, {31, 45}, {3, 45}};
+        lv_canvas_draw_polygon(canvas, head, ARRAY_SIZE(head), &rect_fg_dsc);
+        lv_canvas_draw_rect(canvas, 10, 45, 15, 21, &rect_fg_dsc);
     } else {
         lv_draw_line_dsc_t line_dsc;
         lv_draw_line_dsc_init(&line_dsc);
@@ -125,9 +128,9 @@ static void draw_caps_lock(lv_obj_t *canvas, bool locked) {
     }
 
     // Cadenas : anse (demi-cercle + montants) puis corps
-    const int cx = 51, r = 9, sw = 3;
-    const int bx = 38, by = 41, bw = 27, bh = 22;
-    const int ay = locked ? 33 : 26; // centre de l'anse, levée si ouvert
+    const int cx = 51, r = 8, sw = 3;
+    const int bx = 39, by = 46, bw = 25, bh = 20;
+    const int ay = locked ? 38 : 32; // centre de l'anse, levée si ouvert
 
     lv_draw_arc_dsc_t arc_dsc;
     lv_draw_arc_dsc_init(&arc_dsc);
@@ -149,9 +152,9 @@ static void draw_caps_lock(lv_obj_t *canvas, bool locked) {
     lv_draw_rect_dsc_t hole_dsc;
     init_rect_dsc(&hole_dsc, locked ? LVGL_BACKGROUND : LVGL_FOREGROUND);
     hole_dsc.radius = LV_RADIUS_CIRCLE;
-    lv_canvas_draw_rect(canvas, cx - 3, by + 6, 7, 7, &hole_dsc);
+    lv_canvas_draw_rect(canvas, cx - 3, by + 5, 7, 7, &hole_dsc);
     hole_dsc.radius = 0;
-    lv_canvas_draw_rect(canvas, cx - 1, by + 10, 3, 7, &hole_dsc);
+    lv_canvas_draw_rect(canvas, cx - 1, by + 9, 3, 7, &hole_dsc);
 }
 
 static void draw_top(struct typing_screen *widget) {
