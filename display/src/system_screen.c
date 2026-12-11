@@ -4,8 +4,8 @@
  * Affiché en portrait (68 x 160), de haut en bas :
  *   - sortie active (USB ou profil Bluetooth) + état de la connexion
  *   - batterie des deux moitiés (G / D) en pourcentage, avec jauge
- *   - profils Bluetooth 1 à 5 (même dessin que l'écran d'origine)
- *   - vitesse de frappe (WPM)
+ *   - profils Bluetooth 1 à 5 (même dessin que l'écran d'origine),
+ *     centrés dans le bas de l'écran
  *
  * Basé sur app/boards/shields/nice_view/widgets/status.c
  * Copyright (c) 2023 The ZMK Contributors
@@ -28,9 +28,7 @@ LOG_MODULE_DECLARE(zmk, CONFIG_ZMK_LOG_LEVEL);
 #include <zmk/events/ble_active_profile_changed.h>
 #include <zmk/events/endpoint_changed.h>
 #include <zmk/events/usb_conn_state_changed.h>
-#include <zmk/events/wpm_state_changed.h>
 #include <zmk/usb.h>
-#include <zmk/wpm.h>
 
 #if IS_ENABLED(CONFIG_ZMK_SPLIT_BLE_CENTRAL_BATTERY_LEVEL_FETCHING)
 #include <zmk/split/central.h>
@@ -53,18 +51,14 @@ struct system_screen_state {
     bool active_profile_bonded;
     bool profiles_connected[PROFILE_COUNT];
     bool profiles_bonded[PROFILE_COUNT];
-
-    uint8_t wpm;
 };
 
 struct system_screen {
     lv_obj_t *obj;
     lv_obj_t *top;
     lv_obj_t *middle;
-    lv_obj_t *bottom;
     lv_color_t cbuf_top[CANVAS_SIZE * CANVAS_SIZE];
     lv_color_t cbuf_middle[CANVAS_SIZE * CANVAS_SIZE];
-    lv_color_t cbuf_bottom[CANVAS_SIZE * CANVAS_SIZE];
     struct system_screen_state state;
 };
 
@@ -72,9 +66,11 @@ static struct system_screen screen_widget;
 
 /* ---- Dessin ------------------------------------------------------------ */
 
-/* Une ligne de batterie : « G 87% » puis une jauge de 3 px sous le texte. */
-static void draw_battery_line(lv_obj_t *canvas, int y, const char *side, uint8_t level,
-                              bool charging) {
+#define BATTERY_BAR_HEIGHT 7
+
+/* Une ligne de batterie : « G 87% » puis une jauge sous le texte. */
+static void draw_battery_line(lv_obj_t *canvas, int y, int bar_y, const char *side,
+                              uint8_t level, bool charging) {
     lv_draw_label_dsc_t left_dsc;
     init_label_dsc(&left_dsc, LVGL_FOREGROUND, &lv_font_montserrat_16, LV_TEXT_ALIGN_LEFT);
     lv_draw_label_dsc_t right_dsc;
@@ -96,13 +92,13 @@ static void draw_battery_line(lv_obj_t *canvas, int y, const char *side, uint8_t
     }
     lv_canvas_draw_text(canvas, 0, y, CANVAS_SIZE - 1, &right_dsc, percent);
 
-    // Jauge
-    const int bar_y = y + 18;
-    lv_canvas_draw_rect(canvas, 0, bar_y, CANVAS_SIZE, 4, &rect_fg_dsc);
-    lv_canvas_draw_rect(canvas, 1, bar_y + 1, CANVAS_SIZE - 2, 2, &rect_bg_dsc);
+    // Jauge : contour de 1 px, remplissage proportionnel à l'intérieur
+    const int inner_h = BATTERY_BAR_HEIGHT - 2;
+    lv_canvas_draw_rect(canvas, 0, bar_y, CANVAS_SIZE, BATTERY_BAR_HEIGHT, &rect_fg_dsc);
+    lv_canvas_draw_rect(canvas, 1, bar_y + 1, CANVAS_SIZE - 2, inner_h, &rect_bg_dsc);
     const int fill = (CANVAS_SIZE - 2) * MIN(level, 100) / 100;
     if (fill > 0) {
-        lv_canvas_draw_rect(canvas, 1, bar_y + 1, fill, 2, &rect_fg_dsc);
+        lv_canvas_draw_rect(canvas, 1, bar_y + 1, fill, inner_h, &rect_fg_dsc);
     }
 }
 
@@ -143,11 +139,11 @@ static void draw_top(struct system_screen *widget) {
     lv_canvas_draw_text(canvas, 0, 0, CANVAS_SIZE, &right_dsc, output_symbol);
 
     // Séparateur
-    lv_canvas_draw_rect(canvas, 0, 19, CANVAS_SIZE, 1, &rect_fg_dsc);
+    lv_canvas_draw_rect(canvas, 0, 17, CANVAS_SIZE, 1, &rect_fg_dsc);
 
-    // Batteries des deux moitiés
-    draw_battery_line(canvas, 22, "G", state->battery_left, state->charging_left);
-    draw_battery_line(canvas, 44, "D", state->battery_right, false);
+    // Batteries des deux moitiés (texte, puis jauge de 7 px ; le canvas fait 68 px)
+    draw_battery_line(canvas, 19, 36, "G", state->battery_left, state->charging_left);
+    draw_battery_line(canvas, 43, 60, "D", state->battery_right, false);
 
     rotate_canvas(canvas, widget->cbuf_top);
 }
@@ -205,25 +201,6 @@ static void draw_middle(struct system_screen *widget) {
     }
 
     rotate_canvas(canvas, widget->cbuf_middle);
-}
-
-static void draw_bottom(struct system_screen *widget) {
-    lv_obj_t *canvas = widget->bottom;
-    const struct system_screen_state *state = &widget->state;
-
-    lv_draw_rect_dsc_t rect_bg_dsc;
-    init_rect_dsc(&rect_bg_dsc, LVGL_BACKGROUND);
-    lv_draw_label_dsc_t label_dsc;
-    init_label_dsc(&label_dsc, LVGL_FOREGROUND, &lv_font_montserrat_14, LV_TEXT_ALIGN_CENTER);
-
-    lv_canvas_draw_rect(canvas, 0, 0, CANVAS_SIZE, CANVAS_SIZE, &rect_bg_dsc);
-
-    // Seules les 24 premières lignes de ce canvas sont visibles à l'écran.
-    char text[12];
-    snprintf(text, sizeof(text), "%u wpm", state->wpm);
-    lv_canvas_draw_text(canvas, 0, 5, CANVAS_SIZE, &label_dsc, text);
-
-    rotate_canvas(canvas, widget->cbuf_bottom);
 }
 
 /* ---- Batterie de la moitié gauche --------------------------------------- */
@@ -339,24 +316,6 @@ ZMK_SUBSCRIPTION(sofle_sys_output, zmk_usb_conn_state_changed);
 ZMK_SUBSCRIPTION(sofle_sys_output, zmk_ble_active_profile_changed);
 #endif
 
-/* ---- WPM ---------------------------------------------------------------- */
-
-struct wpm_state {
-    uint8_t wpm;
-};
-
-static void wpm_update_cb(struct wpm_state state) {
-    screen_widget.state.wpm = state.wpm;
-    draw_bottom(&screen_widget);
-}
-
-static struct wpm_state wpm_get_state(const zmk_event_t *eh) {
-    return (struct wpm_state){.wpm = zmk_wpm_get_state()};
-}
-
-ZMK_DISPLAY_WIDGET_LISTENER(sofle_sys_wpm, struct wpm_state, wpm_update_cb, wpm_get_state)
-ZMK_SUBSCRIPTION(sofle_sys_wpm, zmk_wpm_state_changed);
-
 /* ---- Écran ------------------------------------------------------------- */
 
 static lv_obj_t *create_canvas(lv_obj_t *parent, lv_color_t *cbuf, lv_align_t align,
@@ -374,20 +333,25 @@ lv_obj_t *zmk_display_status_screen(void) {
     lv_obj_set_size(screen_widget.obj, 160, 68);
     lv_obj_align(screen_widget.obj, LV_ALIGN_TOP_LEFT, 0, 0);
 
-    // Même découpage que l'écran nice!view d'origine : 68 + 68 + 24 px.
+    // Fond uni : les profils ne couvrent pas tout le bas de l'écran.
+    lv_obj_set_style_bg_color(screen_widget.obj, LVGL_BACKGROUND, LV_PART_MAIN);
+    lv_obj_set_style_bg_opa(screen_widget.obj, LV_OPA_COVER, LV_PART_MAIN);
+    lv_obj_set_style_border_width(screen_widget.obj, 0, LV_PART_MAIN);
+    lv_obj_set_style_radius(screen_widget.obj, 0, LV_PART_MAIN);
+    lv_obj_set_style_pad_all(screen_widget.obj, 0, LV_PART_MAIN);
+
+    // Haut (68 px) : sortie + batteries.
     screen_widget.top = create_canvas(screen_widget.obj, screen_widget.cbuf_top,
                                       LV_ALIGN_TOP_RIGHT, 0);
+    // Profils (68 px), centrés dans les 92 px restants : 12 px de marge de chaque côté.
     screen_widget.middle = create_canvas(screen_widget.obj, screen_widget.cbuf_middle,
-                                         LV_ALIGN_TOP_LEFT, 24);
-    screen_widget.bottom = create_canvas(screen_widget.obj, screen_widget.cbuf_bottom,
-                                         LV_ALIGN_TOP_LEFT, -44);
+                                         LV_ALIGN_TOP_LEFT, 12);
 
     sofle_sys_battery_init();
 #if IS_ENABLED(CONFIG_ZMK_SPLIT_BLE_CENTRAL_BATTERY_LEVEL_FETCHING)
     sofle_sys_peripheral_battery_init();
 #endif
     sofle_sys_output_init();
-    sofle_sys_wpm_init();
 
     return screen;
 }

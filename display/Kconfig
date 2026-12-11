@@ -1,6 +1,6 @@
 # Écrans nice!view personnalisés pour l'Eyelash Sofle (voir display/src/).
 #
-# Moitié gauche (central)      : écran « système » (sortie, batteries, profils BT, WPM)
+# Moitié gauche (central)      : écran « système » (sortie, batteries, profils BT)
 # Moitié droite (périphérique) : écran « frappe » (Verr. Maj, couche active)
 #
 # Chaque écran remplace le widget nice!view d'origine, qu'il faut désactiver
@@ -12,12 +12,10 @@ config SOFLE_SCREEN_SYSTEM
     depends on SHIELD_NICE_VIEW && ZMK_DISPLAY && ZMK_DISPLAY_STATUS_SCREEN_CUSTOM
     depends on ZMK_SPLIT_ROLE_CENTRAL
     depends on !NICE_VIEW_WIDGET_STATUS
-    select LV_FONT_MONTSERRAT_14
     select LV_FONT_MONTSERRAT_16
     select LV_FONT_MONTSERRAT_18
     select LV_USE_IMG
     select LV_USE_CANVAS
-    select ZMK_WPM
 
 config SOFLE_SCREEN_TYPING
     bool "Sofle : écran « frappe » sur la moitié droite"
